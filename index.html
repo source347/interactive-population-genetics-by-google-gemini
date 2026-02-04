@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PopGen: The Complete 5 Forces</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.7/MathJax.js?config=TeX-MML-AM_CHTML"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e74c3c;
+            --highlight: #3498db;
+            --secondary: #16a085; /* Mutation Green */
+            --tertiary: #8e44ad; /* Migration Purple */
+            --light: #f4f6f7;
+            --card-bg: #ffffff;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--primary);
+            background-color: var(--light);
+            margin: 0;
+            padding: 0;
+        }
+        header {
+            background: linear-gradient(135deg, var(--primary), var(--highlight));
+            color: white;
+            padding: 2.5rem;
+            text-align: center;
+        }
+        h1 { margin: 0; font-size: 2.5rem; font-weight: 700; }
+        .subtitle { font-style: italic; opacity: 0.9; margin-top: 0.5rem; }
+        
+        main {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border-left: 5px solid var(--highlight);
+        }
+
+        .card.theory { border-left-color: var(--primary); }
+
+        .equation-box {
+            background: #f1f3f5;
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            overflow-x: auto;
+            border: 1px solid #dcdcdc;
+        }
+
+        /* Simulator Styles */
+        .sim-container {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 2rem;
+        }
+        @media (max-width: 800px) {
+            .sim-container { grid-template-columns: 1fr; }
+        }
+
+        .controls {
+            background: #f8f9fa;
+            padding: 1.5rem;
+            border-radius: 8px;
+            border: 1px solid #eee;
+        }
+
+        .control-group { margin-bottom: 1.2rem; }
+        .control-group label { display: flex; justify-content: space-between; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.3rem;}
+        .control-group small { display: block; color: #666; font-size: 0.8rem; margin-top: 0.2rem; }
+        
+        input[type="range"] {
+            width: 100%;
+            cursor: pointer;
+        }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 1rem; }
+        button {
+            flex: 1;
+            padding: 0.8rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.1s;
+        }
+        button.run { background-color: var(--highlight); color: white; }
+        button.reset { background-color: var(--accent); color: white; }
+        button:active { transform: scale(0.98); }
+
+        #chart-wrapper {
+            background: white;
+            border-radius: 8px;
+            padding: 1rem;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+            height: 400px;
+        }
+
+        .forces-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .force-item {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 6px;
+            border-top: 3px solid #ccc;
+        }
+        .force-select { border-top-color: var(--accent); }
+        .force-drift { border-top-color: var(--primary); }
+        .force-mut { border-top-color: var(--secondary); }
+        .force-mig { border-top-color: var(--tertiary); }
+        
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>The Population Genetics "Mega-Simulator"</h1>
+    <p class="subtitle">Visualizing the 5 Forces of Evolution: Selection, Drift, Mutation, Migration, & Mating</p>
+</header>
+
+<main>
+
+    <section class="card theory">
+        <h2>The 5 Disturbers of Equilibrium</h2>
+        <p>Hardy-Weinberg Equilibrium ($p^2 + 2pq + q^2 = 1$) is a null hypothesis. It assumes <b>nothing is happening</b>. In the real world, things happen. Here are the equations for the forces that break the equilibrium:</p>
+        
+        <div class="forces-grid">
+            <div class="force-item force-select">
+                <h3>1. Natural Selection</h3>
+                <p>Certain genotypes survive better ($w$).</p>
+                <div style="font-size: 0.8rem; overflow-x: auto;">
+                    $$ \Delta p = \frac{p(1-p)(w_{AA}p + w_{Aa}q - \bar{w})}{\bar{w}} $$
+                </div>
+            </div>
+            
+            <div class="force-item force-drift">
+                <h3>2. Genetic Drift</h3>
+                <p>Random sampling error in small populations ($N$).</p>
+                <div style="font-size: 0.8rem;">
+                    $$ \text{Var}(\Delta p) = \frac{p(1-p)}{2N} $$
+                </div>
+            </div>
+
+            <div class="force-item force-mut">
+                <h3>3. Mutation</h3>
+                <p>One allele chemically changes into another. <br> $u$: $A \to a$ rate <br> $v$: $a \to A$ rate</p>
+                <div style="font-size: 0.8rem;">
+                    $$ \Delta p = v(1-p) - up $$
+                </div>
+            </div>
+
+            <div class="force-item force-mig">
+                <h3>4. Migration (Gene Flow)</h3>
+                <p>New individuals arrive with different allele freqs ($p_m$). <br> $m$: migration rate</p>
+                <div style="font-size: 0.8rem;">
+                    $$ \Delta p = m(p_m - p) $$
+                </div>
+            </div>
+
+            <div class="force-item">
+                <h3>5. Non-Random Mating</h3>
+                <p>Inbreeding ($F$) reduces heterozygotes but doesn't change $p$ alone.</p>
+                <div style="font-size: 0.8rem;">
+                    $$ Aa = 2pq(1-F) $$
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Interactive Simulator</h2>
+        <p>Adjust the sliders to combine forces. Can Mutation save a population from Selection? Can Migration overwhelm Drift?</p>
+
+        <div class="sim-container">
+            <div class="controls">
+                
+                <div class="control-group">
+                    <label>Initial Frequency p (A): <span id="val-p">0.5</span></label>
+                    <input type="range" id="param-p" min="0" max="1" step="0.01" value="0.5">
+                </div>
+
+                <hr>
+
+                <div class="control-group">
+                    <label style="color: var(--primary)">1. Pop Size (N) - Drift: <span id="val-N">100</span></label>
+                    <input type="range" id="param-N" min="10" max="2000" step="10" value="100">
+                    <small>Small N = Chaos. Large N = Stability.</small>
+                </div>
+
+                <div class="control-group">
+                    <label style="color: var(--accent)">2. Selection (s) against aa: <span id="val-s">0</span></label>
+                    <input type="range" id="param-s" min="0" max="1" step="0.01" value="0">
+                    <small>If s=1, 'aa' is lethal. Favoring 'A'.</small>
+                </div>
+
+                <div class="control-group">
+                    <label style="color: var(--secondary)">3. Mutation Rate (A &rarr; a): <span id="val-u">0</span></label>
+                    <input type="range" id="param-u" min="0" max="0.01" step="0.0001" value="0">
+                    <small>Simulated at 10x speed for visibility.</small>
+                </div>
+
+                <div class="control-group">
+                    <label style="color: var(--tertiary)">4. Migration Rate (m): <span id="val-m">0</span></label>
+                    <input type="range" id="param-m" min="0" max="0.5" step="0.01" value="0">
+                    <small>Rate of new immigrants per gen.</small>
+                </div>
+                <div class="control-group">
+                    <label style="color: var(--tertiary)">Immigrant p (p_mig): <span id="val-pm">0.5</span></label>
+                    <input type="range" id="param-pm" min="0" max="1" step="0.1" value="0.5">
+                </div>
+
+                <div class="control-group">
+                    <label>5. Inbreeding Coeff (F): <span id="val-F">0</span></label>
+                    <input type="range" id="param-F" min="0" max="1" step="0.05" value="0">
+                    <small>Affects Genotypes, not p (directly).</small>
+                </div>
+
+                <div class="btn-group">
+                    <button class="run" onclick="runSimulation()">Run Simulation</button>
+                    <button class="reset" onclick="resetParams()">Reset</button>
+                </div>
+            </div>
+
+            <div>
+                <div id="chart-wrapper">
+                    <canvas id="popChart"></canvas>
+                </div>
+                <div id="genotype-display" style="margin-top: 15px; text-align: center; font-size: 0.9rem; background: #eee; padding: 10px; border-radius: 6px;">
+                    Run simulation to see results.
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>What does this mean for 2024-2025 Science?</h2>
+        
+        <h3>1. Ancient DNA & Migration</h3>
+        <p>Recent papers (2024) analyzing <b>Ancient DNA (aDNA)</b> have used the migration equation ($ \Delta p = m(p_m - p) $) to prove that Europeans are a 3-way mix of Hunter-Gatherers, Anatolian Farmers, and Yamnaya Steppe Pastoralists. We can trace the sudden jump in allele frequencies for things like lactose tolerance directly to these migration waves.</p>
+
+        <h3>2. Conservation & "Genetic Rescue"</h3>
+        <p>The <b>Florida Panther</b> was nearly extinct (High Drift, High Inbreeding $F$). Scientists introduced cougars from Texas (Artificial Migration). The "Genetic Rescue" worked by increasing $N$ and introducing new alleles ($p_m$), breaking the inbreeding spiral.</p>
+
+        <h3>3. CRISPR Gene Drives (Mutation on Steroids)</h3>
+        <p>Scientists are currently engineering mosquitoes with "Gene Drives" that force a mutation rate ($u$) of nearly 100% (converting heterozygotes to homozygotes). This forces a sterility gene to spread through a population even though it has negative fitness ($s$), attempting to wipe out Malaria vectors.</p>
+    </section>
+
+</main>
+
+<footer>
+    <p>PopGen Playground v2.0 | Built with Chart.js and MathJax</p>
+</footer>
+
+<script>
+    // --- SETUP VARIABLES ---
+    const sliders = {
+        p: document.getElementById('param-p'),
+        N: document.getElementById('param-N'),
+        s: document.getElementById('param-s'),
+        u: document.getElementById('param-u'),
+        m: document.getElementById('param-m'),
+        pm: document.getElementById('param-pm'),
+        F: document.getElementById('param-F')
+    };
+
+    const displays = {
+        p: document.getElementById('val-p'),
+        N: document.getElementById('val-N'),
+        s: document.getElementById('val-s'),
+        u: document.getElementById('val-u'),
+        m: document.getElementById('val-m'),
+        pm: document.getElementById('val-pm'),
+        F: document.getElementById('val-F')
+    };
+
+    // Link sliders to displays
+    for (let key in sliders) {
+        sliders[key].addEventListener('input', function() {
+            displays[key].textContent = this.value;
+        });
+    }
+
+    // --- CHART.JS SETUP ---
+    const ctx = document.getElementById('popChart').getContext('2d');
+    let chart;
+
+    function initChart() {
+        chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Array.from({length: 101}, (_, i) => i),
+                datasets: [{
+                    label: 'Frequency of Allele A (p)',
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    borderWidth: 2,
+                    data: [],
+                    pointRadius: 0,
+                    tension: 0.1,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        min: 0,
+                        max: 1,
+                        title: { display: true, text: 'Allele Frequency (p)' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Generations' }
+                    }
+                },
+                animation: { duration: 0 } // Speed up updates
+            }
+        });
+    }
+
+    initChart();
+
+    // --- SIMULATION LOGIC ---
+    function runSimulation() {
+        // Get values
+        let p = parseFloat(sliders.p.value);
+        const N = parseInt(sliders.N.value);
+        const s = parseFloat(sliders.s.value);     // Selection against aa
+        const u = parseFloat(sliders.u.value) * 10; // Scaled up for visibility
+        const m = parseFloat(sliders.m.value);     // Migration rate
+        const p_mig = parseFloat(sliders.pm.value); // Immigrant p
+        // F (Inbreeding) affects genotype display, but we'll also use it to modify selection
+        // If F > 0, we have more homozygotes exposed to selection.
+        const F = parseFloat(sliders.F.value);
+
+        const generations = 100;
+        let dataPoints = [p];
+        let q = 1 - p;
+
+        // Fitnesses: AA=1, Aa=1, aa=1-s
+        // Note: For simplicity, assuming dominance of A (h=0) for selection.
+        const wAA = 1.0;
+        const wAa = 1.0; 
+        const waa = 1.0 - s;
+
+        for (let gen = 0; gen < generations; gen++) {
+            
+            // --- 1. SELECTION & MATING ---
+            // Calculate Genotype Frequencies with Inbreeding (F)
+            // AA = p^2 + Fpq
+            // Aa = 2pq(1-F)
+            // aa = q^2 + Fpq
+            q = 1 - p;
+            let freqAA = (p * p) + (F * p * q);
+            let freqAa = (2 * p * q) * (1 - F);
+            let freqaa = (q * q) + (F * p * q);
+
+            // Ensure no negatives due to floating point
+            if(freqAA < 0) freqAA = 0;
+            if(freqAa < 0) freqAa = 0;
+            if(freqaa < 0) freqaa = 0;
+
+            // Apply Selection (Weighted by Fitness)
+            let w_bar = (freqAA * wAA) + (freqAa * wAa) + (freqaa * waa);
+            
+            // New p after selection
+            // p' = (freqAA * wAA + 0.5 * freqAa * wAa) / w_bar
+            let p_new = ((freqAA * wAA) + (0.5 * freqAa * wAa)) / w_bar;
+
+            // --- 2. MUTATION ---
+            // p loses u*p, gains v*q (assuming v=0 for simplicity unless we add back mutation slider)
+            // simplified: p = p(1-u)
+            p_new = p_new * (1 - u);
+
+            // --- 3. MIGRATION ---
+            // p = (1-m)p + m(p_mig)
+            p_new = ((1 - m) * p_new) + (m * p_mig);
+
+            // --- 4. GENETIC DRIFT ---
+            // Binomial sampling
+            let totalAlleles = 2 * N;
+            
+            // Box-Muller / Gaussian approx for performance if N is decent
+            // If p is very close to 0 or 1, or N is small, use actual binomial
+            let sampled_A = 0;
+            if (totalAlleles > 50 && p_new > 0.05 && p_new < 0.95) {
+                let stdDev = Math.sqrt(totalAlleles * p_new * (1 - p_new));
+                let u1 = Math.random();
+                let u2 = Math.random();
+                let z = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+                sampled_A = Math.round((totalAlleles * p_new) + (z * stdDev));
+            } else {
+                for (let k = 0; k < totalAlleles; k++) {
+                    if (Math.random() < p_new) sampled_A++;
+                }
+            }
+            
+            // Clamp
+            if (sampled_A < 0) sampled_A = 0;
+            if (sampled_A > totalAlleles) sampled_A = totalAlleles;
+
+            p = sampled_A / totalAlleles;
+            
+            dataPoints.push(p);
+        }
+
+        // Update Chart
+        chart.data.datasets[0].data = dataPoints;
+        chart.update();
+
+        // Update Genotype Display Text (End State)
+        const finalP = dataPoints[dataPoints.length - 1];
+        const finalQ = 1 - finalP;
+        const fAA = ((finalP * finalP) + (F * finalP * finalQ)).toFixed(2);
+        const fAa = ((2 * finalP * finalQ) * (1 - F)).toFixed(2);
+        const faa = ((finalQ * finalQ) + (F * finalP * finalQ)).toFixed(2);
+
+        document.getElementById('genotype-display').innerHTML = `
+            <strong>End Result (Gen 100):</strong><br>
+            Allele p (A): ${finalP.toFixed(2)} | Allele q (a): ${finalQ.toFixed(2)}<br>
+            Genotypes: AA: ${fAA} | Aa: ${fAa} | aa: ${faa}<br>
+            <em>${F > 0 ? "Note: Inbreeding (F) pushed genotypes toward homozygosity." : "Random Mating assumed."}</em>
+        `;
+    }
+
+    function resetParams() {
+        sliders.p.value = 0.5; displays.p.textContent = 0.5;
+        sliders.N.value = 100; displays.N.textContent = 100;
+        sliders.s.value = 0; displays.s.textContent = 0;
+        sliders.u.value = 0; displays.u.textContent = 0;
+        sliders.m.value = 0; displays.m.textContent = 0;
+        sliders.pm.value = 0.5; displays.pm.textContent = 0.5;
+        sliders.F.value = 0; displays.F.textContent = 0;
+        
+        chart.data.datasets[0].data = [];
+        chart.update();
+        document.getElementById('genotype-display').textContent = "Run simulation to see results.";
+    }
+
+</script>
+
+</body>
+</html>
